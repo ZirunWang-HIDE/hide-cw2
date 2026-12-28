@@ -117,7 +117,7 @@ The front end is a dependency-free vanilla JS SPA (matching the CW1 static hosti
 1. Checks out the repo and validates `index.html`, `styles.css`, `app.js`, `config.js`.
 2. Stamps `build.js` with `Build.BuildId`, commit SHA and UTC build time.
 3. Packages `hide-frontend.zip` and publishes the **`hide-frontend`** pipeline artifact.
-4. **Bonus step (`AzureCLI@2`):** deploys the zip to the static website `$web` container via ARM service connection `hide-azure-sc`, removing the template `config.js` from staging so the live Azure-generated `config.js` (containing SAS URLs and cognitive-service keys) is never overwritten.
+4. **Bonus step:** deploys the zip to the static website `$web` container using a secret pipeline variable `storageKey` (storage account key, never committed to Git), removing the template `config.js` from staging so the live Azure-generated `config.js` (containing SAS URLs and cognitive-service keys) is never overwritten. If `storageKey` is not defined, the bonus step is skipped gracefully after the artifact is published.
 
 ---
 
