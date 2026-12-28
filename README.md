@@ -4,6 +4,8 @@ Live Azure implementation of the CW1 habitat-sighting design, plus **self-built 
 
 **Live front end:** <https://sthide2612.z28.web.core.windows.net/> · **Azure region:** France Central (`rg-hide-cw2`)
 
+**GitHub repo:** <https://github.com/ZirunWang-HIDE/hide-cw2> · **Azure DevOps project:** <https://dev.azure.com/hide-cw2-zirun/HIDE-CW2> · **Pipeline `HIDE-Frontend-CI`:** <https://dev.azure.com/hide-cw2-zirun/HIDE-CW2/_build?definitionId=1> (successful build **#2** with published `hide-frontend` artifact and green bonus `$web` deploy)
+
 > **No secrets are committed to this repository.** `hide/frontend/config.js` is an empty template; the live site is configured by `cloudshell/mkassets.py` writing `config.js` directly to the `$web` container (and the pipeline deliberately never overwrites the live `config.js` with the template). Logic App SAS URLs, Function keys and cognitive-service keys live only in Azure App Settings and local uncommitted files.
 
 ---
@@ -112,7 +114,7 @@ The front end is a dependency-free vanilla JS SPA (matching the CW1 static hosti
 
 ## 6. CI/CD — GitHub → Azure DevOps Pipelines
 
-`hide/pipeline/azure-pipelines.yml` triggers on pushes to `main` under `hide/frontend/*` (Ubuntu agent):
+The pipeline is connected to this GitHub repository via the `hide-github-pat` GitHub service connection and runs on the Azure Pipelines `ubuntu-latest` Microsoft-hosted pool (Run button in the DevOps UI or queued via the Builds REST API; YAML `trigger:` block for `main` / `hide/frontend/*` is included in the file for push CI where OAuth CI is enabled):
 
 1. Checks out the repo and validates `index.html`, `styles.css`, `app.js`, `config.js`.
 2. Stamps `build.js` with `Build.BuildId`, commit SHA and UTC build time.
