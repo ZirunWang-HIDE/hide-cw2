@@ -1,0 +1,7 @@
+{
+  "create": "https://prod-xx.francecentral.logic.azure.com/workflows/.../triggers/manual/paths/invoke?api-version=2016-06-01&...&sig=REPLACE",
+  "list": "https://prod-xx.francecentral.logic.azure.com/workflows/.../triggers/manual/paths/invoke?api-version=2016-06-01&...&sig=REPLACE",
+  "get": "https://prod-xx.francecentral.logic.azure.com/workflows/.../triggers/manual/paths/invoke?api-version=2016-06-01&...&sig=REPLACE",
+  "update": "https://prod-xx.francecentral.logic.azure.com/workflows/.../triggers/manual/paths/invoke?api-version=2016-06-01&...&sig=REPLACE",
+  "remove": "https://prod-xx.francecentral.logic.azure.com/workflows/.../triggers/manual/paths/invoke?api-version=2016-06-01&...&sig=REPLACE"
+}

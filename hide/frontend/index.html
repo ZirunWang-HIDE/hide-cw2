@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIDE — Habitat Image &amp; Data Exchange</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234fd18b'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23062b18' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23062b18'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◈</div>
+    <div>
+      <h1>HIDE</h1>
+      <p>Habitat Image &amp; Data Exchange</p>
+    </div>
+  </div>
+  <nav id="tabs" class="tabs">
+    <button data-view="gallery" class="active">Gallery</button>
+    <button data-view="report">Report a sighting <span class="lockpill" data-lock="report">LOCK</span></button>
+    <button data-view="verify">Verification <span class="lockpill" data-lock="verify">LOCK</span></button>
+    <button data-view="users">Users <span class="lockpill" data-lock="users">LOCK</span></button>
+    <button data-view="helper">HIDE Helper</button>
+    <button data-view="settings">Settings <span class="lockpill" data-lock="settings">LOCK</span></button>
+  </nav>
+  <div class="topright">
+    <div id="userArea" class="userarea"></div>
+    <span id="modeBadge" class="badge mock">…</span>
+    <button id="toggleLog" class="ghost" title="Show / hide the API activity log">API log <span id="logCount">0</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ GALLERY ============ -->
+  <section id="view-gallery" class="view active">
+    <div class="viewhead">
+      <div>
+        <h2>Public gallery</h2>
+        <p class="sub">Sensitive locations are fuzzed to a 10&nbsp;km grid before they ever reach storage — only the grid reference is stored, never the raw coordinates.</p>
+      </div>
+      <div class="tools">
+        <input id="galSearch" type="search" placeholder="Search species, county, title…">
+        <select id="galSpecies"><option value="">All species</option></select>
+        <button id="galRefresh" class="primary">Refresh&nbsp;·&nbsp;GET /records</button>
+      </div>
+    </div>
+    <div id="galGrid" class="cards"></div>
+    <p id="galEmpty" class="empty hidden">No records yet — open <b>Report a sighting</b> to upload the first one.</p>
+  </section>
+
+  <!-- ============ REPORT ============ -->
+  <section id="view-report" class="view">
+    <div class="viewhead">
+      <div>
+        <h2>Report a sighting</h2>
+        <p class="sub">upload-intent → SAS → direct PUT to Blob → POST /records. The 10&nbsp;km grid comes from the Azure Function <code>grid-fuzz</code>.</p>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <form id="reportForm" class="panel form" autocomplete="off">
+        <div class="row2">
+          <label>Recorder
+            <select id="fRecorder"></select>
+          </label>
+          <label>Species
+            <select id="fSpecies"></select>
+          </label>
+        </div>
+        <div class="row3">
+          <label>Media type
+            <select id="fMediaType">
+              <option value="photo">photo (JPEG / HEIF)</option>
+              <option value="video">video (MP4 clip)</option>
+              <option value="audio">audio (WAV / FLAC call)</option>
+            </select>
+          </label>
+          <label>Observed at
+            <input id="fObserved" type="datetime-local">
+          </label>
+          <label>County
+            <input id="fCounty" type="text" value="Highland" list="countyList">
+            <datalist id="countyList">
+              <option value="Highland"><option value="Aberdeenshire"><option value="Perth and Kinross">
+              <option value="Moray"><option value="Argyll and Bute"><option value="Stirling">
+              <option value="Cumbria"><option value="Northumberland"><option value="Gwynedd">
+            </datalist>
+          </label>
+        </div>
+        <label>Title
+          <input id="fTitle" type="text" maxlength="120" placeholder="e.g. Goshawk on nest ledge, pine plantation">
+        </label>
+        <label>Description
+          <textarea id="fDesc" rows="3" maxlength="1000" placeholder="What did you see or hear? Describe behaviour, habitat, weather…"></textarea>
+        </label>
+
+        <fieldset class="locbox">
+          <legend>Location → 10 km grid (server-side fuzz)</legend>
+          <div class="row3">
+            <label>Latitude (WGS84)
+              <input id="fLat" type="number" step="0.0001" value="57.0800">
+            </label>
+            <label>Longitude (WGS84)
+              <input id="fLng" type="number" step="0.0001" value="-3.6800">
+            </label>
+            <label>&nbsp;
+              <button type="button" id="btnFuzz" class="ghost">Compute grid (Azure Function)</button>
+            </label>
+          </div>
+          <p id="gridResult" class="gridres">Grid reference: <b>—</b> <span class="hint">press the button; raw coordinates are not stored</span></p>
+        </fieldset>
+
+        <label>File (image / video / audio)
+          <input id="fFile" type="file" accept="image/*,video/*,audio/*">
+        </label>
+
+        <div class="actions">
+          <button type="submit" id="btnSubmit" class="primary big">Upload &amp; publish sighting</button>
+          <button type="reset" class="ghost">Reset</button>
+        </div>
+      </form>
+
+      <div class="panel">
+        <h3>Pipeline</h3>
+        <ol id="reportSteps" class="steps">
+          <li data-step="fuzz">Compute 10 km grid · <b>POST</b> Azure Function <code>/api/grid-fuzz</code></li>
+          <li data-step="intent">Upload intent (SAS) · <b>POST</b> Azure Function <code>/api/upload-intent</code></li>
+          <li data-step="blob">Upload file bytes · <b>PUT</b> Blob storage (SAS)</li>
+          <li data-step="create">Create record · Bearer <b>POST</b> → gateway RBAC → Logic App <code>hide-api-create</code> → Cosmos DB</li>
+        </ol>
+        <h3>Response</h3>
+        <pre id="reportResult" class="json">—</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VERIFY ============ -->
+  <section id="view-verify" class="view">
+    <div class="viewhead">
+      <div>
+        <h2>Verification queue</h2>
+        <p class="sub">Warden / ecologist view — records waiting for review. Verify or reject sends <code>PUT /records/{id}</code> to the update Logic App.</p>
+      </div>
+      <div class="tools"><button id="verifyRefresh" class="ghost">Reload (GET /records)</button></div>
+    </div>
+    <div id="verifyList" class="cards"></div>
+    <p id="verifyEmpty" class="empty hidden">Nothing waiting for review.</p>
+  </section>
+
+  <!-- ============ HELPER ============ -->
+  <section id="view-helper" class="view">
+    <div class="viewhead">
+      <div>
+        <h2>HIDE Helper</h2>
+        <p class="sub">Advanced feature · <b>Custom Question Answering</b> (Azure AI Language) grounded in the HIDE knowledge base.</p>
+      </div>
+    </div>
+    <div class="panel chatpanel">
+      <div id="chatLog" class="chatlog">
+        <div class="msg bot">Hi! I'm HIDE Helper. Ask me things like “How do I report a sighting?”, “What is a 10 km grid reference?” or “How long is evidence kept sealed?”</div>
+      </div>
+      <form id="chatForm" class="chatform">
+        <input id="chatInput" type="text" placeholder="Ask a question about HIDE…" autocomplete="off">
+        <button type="submit" class="primary">Ask</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ USERS (warden only — route guarded) ============ -->
+  <section id="view-users" class="view">
+    <div class="viewhead">
+      <div>
+        <h2>Users administration</h2>
+        <p class="sub">Bearer-protected user management (warden only). Role changes take effect immediately via <code>GET /auth/me</code> and the next API call.</p>
+      </div>
+      <div class="tools"><button id="usersRefresh" class="primary">Reload users · GET /api/users</button></div>
+    </div>
+    <div class="panel" style="margin-bottom:16px">
+      <div id="usersWho" class="hint" style="margin-bottom:8px"></div>
+      <div class="tablewrap">
+        <table class="usertable" id="usersTable">
+          <thead><tr><th>Username</th><th>Display name</th><th>Email</th><th>Role</th><th>Active</th><th>Actions</th></tr></thead>
+          <tbody id="usersTbody"><tr><td colspan="6">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="two-col">
+      <form id="newUserForm" class="panel form">
+        <h3 style="margin-top:0">Create account (warden can assign any role)</h3>
+        <div class="row2">
+          <label>Username <input id="nuUsername" type="text" required minlength="3" maxlength="32" placeholder="e.g. ranger1"></label>
+          <label>Password <input id="nuPassword" type="password" required minlength="6" placeholder="min 6 chars"></label>
+        </div>
+        <div class="row2">
+          <label>Role
+            <select id="nuRole">
+              <option value="viewer">viewer (read-only)</option>
+              <option value="recorder">recorder (create + edit)</option>
+              <option value="warden">warden (full CRUD + verify + users)</option>
+            </select>
+          </label>
+          <label>Email <input id="nuEmail" type="email" placeholder="optional"></label>
+        </div>
+        <div class="actions"><button type="submit" class="primary">Create user · POST /api/users</button></div>
+      </form>
+      <div class="panel">
+        <h3 style="margin-top:0">Role–permission matrix (CRUD access control)</h3>
+        <table class="usertable matrix" id="roleMatrix">
+          <thead><tr><th>Permission</th><th>viewer</th><th>recorder</th><th>warden</th></tr></thead>
+          <tbody>
+            <tr><td>read (GET list / get)</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>create (POST)</td><td class="no">—</td><td>✓</td><td>✓</td></tr>
+            <tr><td>update (PUT non-verify)</td><td class="no">—</td><td>✓</td><td>✓</td></tr>
+            <tr><td>verify / reject</td><td class="no">—</td><td class="no">—</td><td>✓</td></tr>
+            <tr><td>delete (DELETE)</td><td class="no">—</td><td class="no">—</td><td>✓</td></tr>
+            <tr><td>manage users</td><td class="no">—</td><td class="no">—</td><td>✓</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="view-settings" class="view">
+    <div class="viewhead">
+      <div>
+        <h2>Settings</h2>
+        <p class="sub">Leave everything empty to use the local mock backend. Paste the Azure URLs/keys below and press Save — values live only in this browser (localStorage).</p>
+      </div>
+    </div>
+    <div class="panel form">
+      <h3>Auth &amp; CRUD gateway backend (Bearer JWT + RBAC)</h3>
+      <label>Auth gateway base URL <input id="set_authBase" type="url" placeholder="https://func-hide-2612.azurewebsites.net/api"></label>
+      <div class="actions" style="margin-top:4px">
+        <button type="button" id="btnGwCloud" class="ghost small">Use Azure Function gateway (cloud HTTPS)</button>
+        <button type="button" id="btnGwLocal" class="ghost small">Use local Flask gateway (127.0.0.1:5000)</button>
+      </div>
+      <p class="hint" id="gwHint">Writes (POST / PUT / DELETE records) and user management go through this gateway with <code>Authorization: Bearer</code>. Reads (GET list/get) still hit the Logic App URLs directly.</p>
+
+      <h3>Logic Apps — HTTP trigger URLs (copy from each Logic App → trigger → “Get callback URL”)</h3>
+      <label>POST · create record <input id="set_create" type="url" placeholder="https://prod-xx.francecentral.logic.azure.com/workflows/…/triggers/manual/paths/invoke?…"></label>
+      <label>GET · retrieve all <input id="set_list" type="url"></label>
+      <label>GET · retrieve individual <input id="set_get" type="url"></label>
+      <label>PUT · update <input id="set_update" type="url"></label>
+      <label>DELETE · delete <input id="set_remove" type="url"></label>
+      <label>POST · upload intent <input id="set_uploadIntent" type="url"></label>
+
+      <h3>Azure Function — grid-fuzz</h3>
+      <div class="row2">
+        <label>Function App base URL <input id="set_fnBase" type="url" placeholder="https://hide-func-xxxx.azurewebsites.net"></label>
+        <label>Function key (code) <input id="set_fnKey" type="text" placeholder="from Functions → grid-fuzz → Get function URL"></label>
+      </div>
+
+      <h3>Azure AI Translator</h3>
+      <div class="row3">
+        <label>Key <input id="set_trKey" type="text"></label>
+        <label>Region <input id="set_trRegion" type="text" value="francecentral"></label>
+        <label>Target language <input id="set_trTo" type="text" value="zh-Hans"></label>
+      </div>
+
+      <h3>Custom Question Answering (Azure AI Language)</h3>
+      <div class="row2">
+        <label>Endpoint <input id="set_qnaEndpoint" type="url" placeholder="https://hide-lang.cognitiveservices.azure.com"></label>
+        <label>Key <input id="set_qnaKey" type="text"></label>
+      </div>
+      <div class="row2">
+        <label>Project name <input id="set_qnaProject" type="text" value="hide-helper"></label>
+        <label>Deployment name <input id="set_qnaDeployment" type="text" value="production"></label>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="btnSaveCfg" class="primary">Save settings</button>
+        <button type="button" id="btnResetCfg" class="ghost">Reset to config.js defaults</button>
+      </div>
+      <p class="hint" id="cfgHint"></p>
+    </div>
+  </section>
+</main>
+
+<!-- ============ AUTH MODAL (login / register) ============ -->
+<div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card authcard">
+    <button id="authClose" class="modal-close" title="Close">✕</button>
+    <h2 id="authTitle">Sign in to HIDE</h2>
+    <p class="sub">Bearer JWT authentication · PBKDF2 password hashing · server-side token revocation on logout.</p>
+    <div id="authNotice" class="authnotice hidden"></div>
+    <div class="authtabs">
+      <button type="button" id="tabLogin" class="active">Login</button>
+      <button type="button" id="tabRegister">Register</button>
+    </div>
+    <form id="loginForm" class="form" autocomplete="off">
+      <label>Username <input id="loginUser" type="text" required autocomplete="username" placeholder="warden / anna / viewer"></label>
+      <label>Password <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
+      <div class="actions"><button type="submit" class="primary big" style="width:100%">Login · POST /auth/login</button></div>
+    </form>
+    <form id="registerForm" class="form hidden" autocomplete="off">
+      <div class="row2">
+        <label>Username <input id="regUser" type="text" required minlength="3" maxlength="32" placeholder="e.g. field_volunteer"></label>
+        <label>Role (self-service)
+          <select id="regRole">
+            <option value="recorder">recorder — create &amp; edit sightings</option>
+            <option value="viewer">viewer — read-only public access</option>
+          </select>
+        </label>
+      </div>
+      <div class="row2">
+        <label>Display name <input id="regDisplay" type="text" placeholder="Your name"></label>
+        <label>Email <input id="regEmail" type="email" placeholder="you@example.org"></label>
+      </div>
+      <label>Password <input id="regPass" type="password" required minlength="6" placeholder="At least 6 characters"></label>
+      <div class="actions"><button type="submit" class="primary big" style="width:100%">Create account · POST /auth/register</button></div>
+    </form>
+    <h3>One-click demo accounts</h3>
+    <div class="actions demo-row">
+      <button type="button" class="ghost small demo" data-u="warden" data-p="Warden123!">warden · warden (full access)</button>
+      <button type="button" class="ghost small demo" data-u="anna" data-p="Anna123!">anna · recorder (no delete/verify)</button>
+      <button type="button" class="ghost small demo" data-u="viewer" data-p="Viewer123!">viewer · viewer (read-only)</button>
+    </div>
+    <label class="fieldrow" style="margin-top:12px">Auth backend
+      <select id="authBackendQuick">
+        <option value="https://func-hide-2612.azurewebsites.net/api">Azure Function mirror (cloud HTTPS) — func-hide-2612</option>
+        <option value="http://127.0.0.1:5000/api">Local Flask backend (based on local backend auth) — 127.0.0.1:5000</option>
+      </select>
+    </label>
+    <div id="authStatus" class="hint authstatus">Bearer tokens stored per backend; writes carry Authorization: Bearer &lt;token&gt;.</div>
+  </div>
+</div>
+
+<!-- ============ DETAIL MODAL ============ -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <button id="modalClose" class="modal-close" title="Close">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ============ API ACTIVITY LOG ============ -->
+<footer id="apiLog" class="apilog collapsed">
+  <div class="loghead">
+    <span>API activity</span>
+    <span class="hint">every call made by this page — <b>METHOD URL → status · ms</b></span>
+    <button id="logClear" class="ghost small">clear</button>
+  </div>
+  <div id="logRows" class="logrows"></div>
+</footer>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="build.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

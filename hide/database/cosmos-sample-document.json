@@ -1,0 +1,27 @@
+{
+  "_comment": "HIDE metadata document — Cosmos DB for NoSQL, database hidedb, container hidemetadata, partition key /recorderId. One document = one sighting asset record (binary lives in Blob storage, referenced by blob.name).",
+  "id": "m-abc123-xy",
+  "recorderId": "rec-anna",
+  "speciesCode": "OTTER",
+  "speciesName": "Eurasian Otter",
+  "sensitivityClass": "amber",
+  "mediaType": "photo",
+  "title": "Otter spraint on river bank",
+  "description": "Fresh spraint found on a boulder by the river bend during the morning survey.",
+  "observedAt": "2026-11-02T07:40:00.000Z",
+  "county": "Highland",
+  "gridRef": "NH 90",
+  "gridPrecisionKm": 10,
+  "publication": { "visibleTo": "public", "grid": "NH 90" },
+  "blob": {
+    "container": "public",
+    "name": "04208b16f5f181bd.jpg",
+    "contentType": "image/jpeg",
+    "bytes": 5321121,
+    "url": "https://sthide0000.blob.core.windows.net/public/04208b16f5f181bd.jpg"
+  },
+  "verificationStatus": "unverified",
+  "retention": { "class": "standard" },
+  "createdAt": "2026-11-02T09:12:00.000Z",
+  "updatedAt": "2026-11-02T09:12:00.000Z"
+}
